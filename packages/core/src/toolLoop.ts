@@ -395,12 +395,24 @@ function checkMaxSteps(maxSteps: number | undefined): void {
   }
 }
 
+// An answer may run no tool calls, and otherwise a whole number of them. Without this check a `maxToolCalls` of
+// 1.5 let the first two calls run, since each integer count compared below the fraction, a negative number or
+// NaN refused every call, and Infinity ran with no call limit. Zero stays a budget of no calls.
+function checkMaxToolCalls(maxToolCalls: number | undefined): void {
+  if (maxToolCalls !== undefined && !(Number.isInteger(maxToolCalls) && maxToolCalls >= 0)) {
+    throw new RangeError(
+      `A conversation's maxToolCalls must be a whole number of 0 or more, and was ${String(maxToolCalls)}`,
+    );
+  }
+}
+
 // Returns the messages the conversation gained: assistant turns and tool results, ending with
 // the final assistant answer.
 export async function runConversation(options: ConversationOptions): Promise<ChatMessage[]> {
   // A run stopped before it began resumes no call, runs no allowed call and asks nothing.
   options.signal?.throwIfAborted();
   checkMaxSteps(options.maxSteps);
+  checkMaxToolCalls(options.maxToolCalls);
   const run = startRun(options);
   const { tools } = options;
   // The catalog is read once, at the first step that offers tools. A run of one step never reads it, so
